@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val data = JSONObject(assets.open("data.json").bufferedReader().readText())
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         val prefs = getSharedPreferences("p", MODE_PRIVATE)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -41,6 +42,8 @@ fun Screen(data: JSONObject, prefs: android.content.SharedPreferences) {
     var timers by remember { mutableStateOf(prefs.getStringSet("timers", emptySet())!!.toSet()) }
     var name by remember { mutableStateOf("") }
     var left by remember { mutableStateOf("") }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(reset, timers) { scheduleAlerts(ctx) }
     fun save(t: Set<String>) { timers = t; prefs.edit().putStringSet("timers", t).apply() }
     fun shift(by: Int) { reset = (reset + by).mod(24); prefs.edit().putInt("reset", reset).apply() }
 

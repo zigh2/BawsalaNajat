@@ -1,0 +1,10 @@
+build/
+.gradle/
+*.apk
+*.sha256
+notes.md
+local.properties
+*.p12
+*.jks
+*.keystore
+signing-secrets*

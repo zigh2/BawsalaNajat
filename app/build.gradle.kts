@@ -14,6 +14,21 @@ android {
         versionName = v
         versionCode = v.split(".").fold(0) { a, p -> a * 100 + p.toInt() }
     }
+    System.getenv("KS_FILE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path); storePassword = System.getenv("KS_PASS")
+            keyAlias = "bawsala"; keyPassword = System.getenv("KS_PASS")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // المفتاح الثابت من الأسرار، وإلا مفتاح debug
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

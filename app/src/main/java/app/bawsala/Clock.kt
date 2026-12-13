@@ -17,3 +17,14 @@ fun fmt(s: Long): String {
     val t = "%02d:%02d:%02d".format(java.util.Locale.US, s % 86400 / 3600, s % 3600 / 60, s % 60)
     return if (s >= 86400) "${s / 86400}d $t" else t
 }
+
+/** 10 minutes before each matching arms-race slot, and 30 minutes before a duel day ends. */
+fun goldAlerts(arms: List<String>, duel: List<String>, reset: Int, now: Instant): List<Pair<Instant, String>> =
+    (0L..2L).flatMap { n ->
+        val date = gameDate(now, reset).plusDays(n)
+        val day = date.dayOfWeek.value - 1
+        val themes = duel.getOrNull(day) ?: return@flatMap emptyList<Pair<Instant, String>>()
+        (0..5).filter { arms[day][it] in themes }.map {
+            slotStart(date, reset, it).minusSeconds(600) to "بعد 10 دقائق: ${THEMES[arms[day][it]]} ★"
+        } + (slotStart(date, reset, 6).minusSeconds(1800) to "ينتهي يوم المبارزة بعد 30 دقيقة")
+    }.filter { it.first > now }
