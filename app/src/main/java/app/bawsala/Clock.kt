@@ -28,3 +28,10 @@ fun goldAlerts(arms: List<String>, duel: List<String>, reset: Int, now: Instant)
             slotStart(date, reset, it).minusSeconds(600) to "بعد 10 دقائق: ${THEMES[arms[day][it]]} ★"
         } + (slotStart(date, reset, 6).minusSeconds(1800) to "ينتهي يوم المبارزة بعد 30 دقيقة")
     }.filter { it.first > now }
+
+/** منطقة اسم البطل (كنِسب) بحسب موضع رقم القوة: صفحة المهارة أو السمات. */
+fun nameArea(x: Float, y: Float): FloatArray? = when {
+    y in 0.43f..0.48f && x in 0.40f..0.68f -> floatArrayOf(0.29f, 0.078f, 0.71f, 0.101f)
+    y in 0.27f..0.31f && x in 0.60f..0.86f -> floatArrayOf(0.65f, 0.249f, 0.93f, 0.273f)
+    else -> null
+}

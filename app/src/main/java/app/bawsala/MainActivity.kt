@@ -90,6 +90,7 @@ fun Screen(data: JSONObject, prefs: android.content.SharedPreferences) {
                 parseTimer(left)?.let { save(timers + "${Instant.now().epochSecond + it}|$name"); name = ""; left = "" }
             }, enabled = parseTimer(left) != null) { Text("إضافة") }
         }
+        item { CaptureSection() }
         timers.sortedBy { it.substringBefore('|').toLong() }.forEach { t ->
             item {
                 val s = t.substringBefore('|').toLong() - now.epochSecond
