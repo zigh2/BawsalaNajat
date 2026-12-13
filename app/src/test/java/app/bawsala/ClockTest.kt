@@ -11,7 +11,10 @@ class ClockTest {
         assertEquals(4, a.size)
         assertEquals(Instant.parse("2026-12-14T09:50:00Z"), a[0].first)
     }
-    @Test fun pages() { assertNotNull(nameArea(0.54f, 0.455f)); assertNull(nameArea(0.5f, 0.9f)) }
+    @Test fun quick() {
+        assertEquals(145201L, quickTimer("1162001")); assertNull(quickTimer("9999"))
+        assertEquals(listOf("1d 16:20:01"), findDurations("x 1d 16:20:01 y"))
+    }
     @Test fun reset() {
         assertEquals("2026-12-13", gameDate(Instant.parse("2026-12-14T01:59:00Z"), 2).toString())
         assertEquals("2026-12-14", gameDate(Instant.parse("2026-12-14T02:00:00Z"), 2).toString())
