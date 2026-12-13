@@ -21,5 +21,5 @@ jobs:
           echo "KS_FILE=$RUNNER_TEMP/k.p12" >> "$GITHUB_ENV"
           echo "KS_PASS=$PASS" >> "$GITHUB_ENV"
       - run: gradle testDebugUnitTest assembleRelease
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with: { name: apk, path: app/build/outputs/apk/release/*.apk }
