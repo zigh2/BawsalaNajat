@@ -27,7 +27,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 val SLOTS = listOf("بنّاء 1", "بنّاء 2", "بنّاء 3", "بنّاء 4", "بحث 1", "بحث 2", "بحث 3", "تدريب", "آخر")
-private val DAYS = listOf("إثن", "ثلا", "أرب", "خمي", "جمع", "سبت", "أحد")
+val DAYS = listOf("إثن", "ثلا", "أرب", "خمي", "جمع", "سبت", "أحد")
 
 class MainActivity : ComponentActivity() {
     private var shared by mutableStateOf<Uri?>(null)
@@ -85,49 +85,20 @@ fun Planner(data: JSONObject, prefs: SharedPreferences) {
     LaunchedEffect(Unit) { while (true) { now = Instant.now(); delay(1000) } }
     LaunchedEffect(version) { scheduleAlerts(ctx) }
     Column {
-        TabRow(tab) { listOf("اليوم", "مؤقتاتي", "مهامي").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
+        TabRow(tab) { listOf("الرئيسية", "التقاطع", "مؤقتاتي", "مهامي").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
         key(tab) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 version.let {
                     when (tab) {
-                        0 -> Today(data, prefs, now) { version++ }
-                        1 -> Timers(prefs, now, version) { version++ }
+                        0 -> Home(data, prefs, now) { version++ }
+                        1 -> Cross(data, prefs, now)
+                        2 -> Timers(prefs, now, version) { version++ }
                         else -> Tasks(prefs, version) { version++ }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-fun Today(data: JSONObject, prefs: SharedPreferences, now: Instant, changed: () -> Unit) {
-    val reset = prefs.getInt("reset", data.getInt("resetUtcHour"))
-    val date = gameDate(now, reset)
-    val day = date.dayOfWeek.value - 1
-    val duel = data.getJSONArray("duel").optJSONArray(day)
-    val arms = data.getJSONArray("arms").getString(day)
-    val hm = DateTimeFormatter.ofPattern("HH:mm")
-    fun local(i: Instant) = hm.format(i.atZone(ZoneId.systemDefault()))
-    val slot = (Duration.between(slotStart(date, reset, 0), now).seconds / 14400).toInt().coerceIn(0, 5)
-    val gold = duel != null && arms[slot] in duel.getString(1)
-
-    Text("مبارزة اليوم: ${duel?.getString(0) ?: "لا توجد"}", style = MaterialTheme.typography.titleLarge)
-    Text("الآن: ${THEMES[arms[slot]]}${if (gold) " ★" else ""}، وينتهي بعد ${fmt(Duration.between(now, slotStart(date, reset, slot + 1)).seconds)}")
-    Text("التالي خلال 24 ساعة", style = MaterialTheme.typography.titleMedium)
-    upcoming(prefs, data, now, 0, false).filter { it.first < now.plusSeconds(86400) }.forEach { (at, text) ->
-        Line("${local(at)}  $text  (${fmt(Duration.between(now, at).seconds)})")
-    }
-    Text("الموسم VII", style = MaterialTheme.typography.titleMedium)
-    val season = data.getJSONArray("season")
-    for (i in 0 until season.length()) {
-        val e = season.getJSONArray(i)
-        val d = ChronoUnit.DAYS.between(date, LocalDate.parse(e.getString(1)))
-        if (d >= 0) Text("${e.getString(0)}: ${if (d == 0L) "اليوم" else "بعد $d يوم"}")
-    }
-    fun shift(by: Int) { prefs.edit().putInt("reset", (reset + by).mod(24)).apply(); changed() }
-    Line("بداية يوم اللعبة: ${local(slotStart(date, reset, 0))}")
-    Row { TextButton({ shift(-1) }) { Text("−ساعة") }; TextButton({ shift(1) }) { Text("+ساعة") } }
 }
 
 @Composable
@@ -164,7 +135,7 @@ fun Tasks(prefs: SharedPreferences, version: Int, changed: () -> Unit) {
     var time by remember { mutableStateOf("") }
     var days by remember { mutableStateOf("") }
     val tasks = remember(version) { prefs.items("tasks").sorted() }
-    val parsed = runCatching { LocalTime.parse(time.padStart(5, '0')) }.getOrNull()
+    val parsed = parseClock(time)
 
     OutlinedTextField(name, { name = it }, label = { Text("المهمة، مثل: مهام الرادار") })
     OutlinedTextField(time, { time = it }, label = { Text("الوقت، مثل 21:30") })

@@ -30,7 +30,8 @@ fun goldAlerts(arms: List<String>, duel: List<String>, reset: Int, now: Instant,
     }.filter { it.first > now }
 
 /** 1162001 تعني 1d 16:20:01، ويقبل الصيغة الكاملة أيضاً. */
-fun quickTimer(s: String): Long? {
+fun quickTimer(input: String): Long? {
+    val s = latinDigits(input).trim()
     if (':' in s) return parseTimer(s)
     if (s.isEmpty() || s.length > 9 || !s.all { it in '0'..'9' }) return null
     val p = s.padStart(6, '0')
@@ -49,3 +50,24 @@ fun taskTimes(time: LocalTime, days: String, now: Instant, zone: ZoneId): List<I
     (0L..14L).map { now.atZone(zone).toLocalDate().plusDays(it) }
         .filter { days.isEmpty() || it.dayOfWeek.value.toString() in days }
         .map { it.atTime(time).atZone(zone).toInstant() }.filter { it > now }.take(2)
+
+/** لوحة المفاتيح العربية قد تكتب ٠-٩. */
+fun latinDigits(s: String) = s.map { if (it.isDigit()) it.digitToInt().digitToChar() else it }.joinToString("")
+
+/** يقبل 21:30 أو 2130. */
+fun parseClock(input: String): LocalTime? {
+    val s = latinDigits(input).trim()
+    val full = when {
+        ':' in s -> s
+        s.length in 3..4 -> s.dropLast(2) + ":" + s.takeLast(2)
+        else -> return null
+    }
+    return runCatching { LocalTime.parse(full.padStart(5, '0')) }.getOrNull()
+}
+
+fun dueAlerts(planned: Set<String>, now: Instant): List<String> = planned
+    .filter { now.toEpochMilli() - it.substringBefore('|').toLong() in 0L..3_600_000L }
+    .sorted().map { it.substringAfter('|') }
+
+/** عناصر المبارزة "الاسم|النقاط|الأطوار" التي تتقاطع مع طور سباق التسلح. */
+fun cross(items: List<String>, theme: Char) = items.filter { theme in it.substringAfterLast('|') }

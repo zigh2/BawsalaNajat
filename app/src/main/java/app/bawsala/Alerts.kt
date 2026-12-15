@@ -10,7 +10,6 @@ import java.time.ZoneId
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        i.getStringExtra("text")?.let { show(c, it) }
         scheduleAlerts(c)
     }
 }
@@ -47,13 +46,18 @@ fun upcoming(p: SharedPreferences, data: JSONObject, now: Instant, lead: Long, a
 }
 
 fun scheduleAlerts(c: Context) {
-    val all = upcoming(c.getSharedPreferences("p", Context.MODE_PRIVATE), loadData(c), Instant.now(), 600, true).take(50)
+    val p = c.getSharedPreferences("p", Context.MODE_PRIVATE)
+    val now = Instant.now()
+    // أظهر كل ما حان قبل إعادة البناء، حتى لا يضيع موعدان متزامنان
+    dueAlerts(p.items("planned"), now).forEach { show(c, it) }
+    val all = upcoming(p, loadData(c), now, 600, true).take(50)
+    p.edit().putStringSet("planned", all.map { "${it.first.toEpochMilli()}|${it.second}" }.toSet()).apply()
     val am = c.getSystemService(AlarmManager::class.java)
     val base = Intent(c, AlertReceiver::class.java)
     for (n in 0 until 50) PendingIntent.getBroadcast(c, n, base, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)?.let { am.cancel(it) }
-    all.forEachIndexed { n, (at, text) ->
-        val pi = PendingIntent.getBroadcast(c, n, Intent(base).putExtra("text", text), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), pi)
-    }
+    // منبّه واحد لأقرب موعد، ثم يُجدول التالي عند وصوله
+    val at = all.firstOrNull()?.first?.toEpochMilli() ?: return
+    val pi = PendingIntent.getBroadcast(c, 0, base, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
 }
