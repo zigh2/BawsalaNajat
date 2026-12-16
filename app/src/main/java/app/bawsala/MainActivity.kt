@@ -85,14 +85,15 @@ fun Planner(data: JSONObject, prefs: SharedPreferences) {
     LaunchedEffect(Unit) { while (true) { now = Instant.now(); delay(1000) } }
     LaunchedEffect(version) { scheduleAlerts(ctx) }
     Column {
-        TabRow(tab) { listOf("الرئيسية", "التقاطع", "مؤقتاتي", "مهامي").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
+        ScrollableTabRow(tab, edgePadding = 8.dp) { listOf("الرئيسية", "الخط الزمني", "التقاطع", "مؤقتاتي", "مهامي").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
         key(tab) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 version.let {
                     when (tab) {
                         0 -> Home(data, prefs, now) { version++ }
-                        1 -> Cross(data, prefs, now)
-                        2 -> Timers(prefs, now, version) { version++ }
+                        1 -> Timeline(data, prefs, now)
+                        2 -> Cross(data, prefs, now)
+                        3 -> Timers(prefs, now, version) { version++ }
                         else -> Tasks(prefs, version) { version++ }
                     }
                 }

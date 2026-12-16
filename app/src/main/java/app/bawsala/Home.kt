@@ -1,6 +1,7 @@
 package app.bawsala
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -59,6 +60,9 @@ fun Home(data: JSONObject, prefs: SharedPreferences, now: Instant, changed: () -
         Slot(data, date, reset, it, now)
     }
 
+    Head("التالي")
+    events(data, prefs, now, 12).filter { it.at > now }.take(4).forEach { TRow(it, now) }
+
     Head("مهام اليوم")
     val done = prefs.items("done").filter { it.startsWith("$date|") }.toSet()
     val mine = prefs.items("tasks").map { it.split('|', limit = 3) }
@@ -109,4 +113,59 @@ fun Cross(data: JSONObject, prefs: SharedPreferences, now: Instant) {
         any.forEach { Text(line(it)) }
     }
     Text("التقاطع مبني على اسم الطور. جدول نقاط السباق المؤكد متوفر لبناء المدينة فقط.", style = MaterialTheme.typography.bodySmall)
+}
+
+private class Ev(val at: Instant, val text: String, val kind: Int)
+
+/** كل ما يحدث من بداية الطور الحالي حتى [hours] ساعة: أطوار، نقاط المبارزة، مؤقتات، مهام، الموسم. */
+private fun events(data: JSONObject, prefs: SharedPreferences, now: Instant, hours: Long): List<Ev> {
+    val reset = prefs.getInt("reset", data.getInt("resetUtcHour"))
+    val arms = data.getJSONArray("arms"); val duel = data.getJSONArray("duel")
+    val gd = gameDate(now, reset)
+    val out = mutableListOf<Ev>()
+    for (n in -1L..3L) {
+        val date = gd.plusDays(n); val day = date.dayOfWeek.value - 1
+        val items = duelItems(data, day)
+        for (i in 0..5) {
+            val t = arms.getString(day)[i]; val m = cross(items, t)
+            out += Ev(slotStart(date, reset, i), "${THEMES[t]}" + if (m.isEmpty()) "" else " ★ " + m.joinToString("، ") { it.substringBefore('|') }, if (m.isEmpty()) 0 else 1)
+        }
+        out += Ev(slotStart(date, reset, 0), "بداية يوم المبارزة: ${duel.optJSONArray(day)?.getString(0) ?: "راحة"}", 4)
+    }
+    prefs.items("timers").forEach { out += Ev(Instant.ofEpochSecond(it.substringBefore('|').toLong()), "ينتهي: ${it.substringAfter('|')}", 2) }
+    prefs.items("tasks").forEach {
+        val (time, days, name) = it.split('|', limit = 3)
+        taskTimes(LocalTime.parse(time), days, now, ZoneId.systemDefault()).forEach { at -> out += Ev(at, name, 3) }
+    }
+    val season = data.getJSONArray("season")
+    for (i in 0 until season.length()) season.getJSONArray(i).let { out += Ev(slotStart(LocalDate.parse(it.getString(1)), reset, 0), "الموسم: ${it.getString(0)}", 4) }
+    val slot = (Duration.between(slotStart(gd, reset, 0), now).seconds / 14400).toInt().coerceIn(0, 5)
+    return out.filter { it.at >= slotStart(gd, reset, slot) && it.at < now.plusSeconds(hours * 3600) }.sortedBy { it.at }
+}
+
+@Composable
+private fun TRow(e: Ev, now: Instant) {
+    val zone = ZoneId.systemDefault()
+    val past = e.at <= now
+    val c = MaterialTheme.colorScheme
+    val color = when (e.kind) { 1 -> c.primary; 2 -> c.error; 3 -> c.tertiary; 4 -> c.secondary; else -> c.outline }
+    val t = e.at.atZone(zone)
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(DateTimeFormatter.ofPattern("HH:mm").format(t) + if (t.toLocalDate() != LocalDate.now(zone)) "\n" + DAYS[t.dayOfWeek.value - 1] else "", Modifier.width(56.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("●", color = color)
+            Box(Modifier.width(2.dp).weight(1f).background(color.copy(alpha = 0.4f)))
+        }
+        Column(Modifier.padding(bottom = 12.dp)) {
+            Text(e.text + if (past) "  ← الآن" else "")
+            if (!past) Text("بعد ${fmt(Duration.between(now, e.at).seconds)}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun Timeline(data: JSONObject, prefs: SharedPreferences, now: Instant) {
+    Head("الخط الزمني: الـ36 ساعة القادمة")
+    Text("● أزرق: طور ★ يتقاطع مع المبارزة   ● أحمر: مؤقت   ● آخر: مهمة   ● ثانوي: يوم جديد أو الموسم", style = MaterialTheme.typography.bodySmall)
+    events(data, prefs, now, 36).forEach { TRow(it, now) }
 }
