@@ -85,7 +85,7 @@ fun Planner(data: JSONObject, prefs: SharedPreferences) {
     LaunchedEffect(Unit) { while (true) { now = Instant.now(); delay(1000) } }
     LaunchedEffect(version) { scheduleAlerts(ctx) }
     Column {
-        ScrollableTabRow(tab, edgePadding = 8.dp) { listOf("الرئيسية", "الخط الزمني", "التقاطع", "مؤقتاتي", "مهامي").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
+        ScrollableTabRow(tab, edgePadding = 8.dp) { listOf("الرئيسية", "الخط الزمني", "التقاطع", "مؤقتاتي", "مهامي", "الأبطال", "المباني", "الحقيبة", "الموارد").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
         key(tab) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 version.let {
@@ -94,7 +94,11 @@ fun Planner(data: JSONObject, prefs: SharedPreferences) {
                         1 -> Timeline(data, prefs, now)
                         2 -> Cross(data, prefs, now)
                         3 -> Timers(prefs, now, version) { version++ }
-                        else -> Tasks(prefs, version) { version++ }
+                        4 -> Tasks(prefs, version) { version++ }
+                        5 -> Catalog("heroes", prefs)
+                        6 -> Catalog("buildings", prefs)
+                        7 -> Catalog("bag", prefs)
+                        else -> Catalog("resources", prefs)
                     }
                 }
             }
